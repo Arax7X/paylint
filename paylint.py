@@ -1,0 +1,213 @@
+"""Check SEPA credit transfer files (pain.001) before the bank does."""
+
+import argparse
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from decimal import Decimal, InvalidOperation
+
+__version__ = "0.1.0"
+MAX_BYTES = 50 * 1024 * 1024
+SEPA_CHARS = re.compile(r"[A-Za-z0-9/\-?:().,'+ ]*")
+BIC = re.compile(r"[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?")
+IBAN_LENGTHS = {
+    "AD": 24, "AT": 20, "BE": 16, "BG": 22, "CH": 21, "CY": 28, "CZ": 24, "DE": 22,
+    "DK": 18, "EE": 20, "ES": 24, "FI": 18, "FR": 27, "GB": 22, "GI": 23, "GR": 27,
+    "HR": 21, "HU": 28, "IE": 22, "IS": 26, "IT": 27, "LI": 21, "LT": 20, "LU": 20,
+    "LV": 21, "MC": 27, "MT": 31, "NL": 18, "NO": 15, "PL": 28, "PT": 25, "RO": 24,
+    "SE": 24, "SI": 19, "SK": 24, "SM": 27, "VA": 22,
+}
+
+
+def iban_problem(iban: str):
+    """Why this IBAN is wrong, or None if its format and check digits are fine."""
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{10,30}", iban):
+        return "is not in IBAN format"
+    expected = IBAN_LENGTHS.get(iban[:2])
+    if expected and len(iban) != expected:
+        return f"has {len(iban)} characters, {iban[:2]} IBANs have {expected}"
+    digits = "".join(str(int(c, 36)) for c in iban[4:] + iban[:4])
+    if int(digits) % 97 != 1:
+        return "has wrong check digits"
+    return None
+
+
+def mask(iban: str) -> str:
+    return iban[:4] + "…" + iban[-4:] if len(iban) > 8 else "…"
+
+
+def _load(data: bytes):
+    if len(data) > MAX_BYTES:
+        raise ValueError("file is larger than 50 MB")
+    # Payment files never need a DTD, and refusing one rules out entity attacks.
+    if b"<!DOCTYPE" in data.replace(b"\0", b""):
+        raise ValueError("DTD declarations are not allowed")
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as error:
+        raise ValueError(f"not valid XML: {error}") from None
+    for element in root.iter():
+        element.tag = element.tag.rsplit("}", 1)[-1]
+    return root
+
+
+def _text(element, path: str) -> str:
+    found = element.find(path)
+    return (found.text or "").strip() if found is not None else ""
+
+
+def _number(text: str):
+    if not re.fullmatch(r"\d+(\.\d+)?", text):
+        return None
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        return None
+
+
+def check(data: bytes):
+    """Return (findings, summary). Each finding has a level, a place and a message."""
+    root = _load(data)
+    initiation = root if root.tag == "CstmrCdtTrfInitn" else root.find("CstmrCdtTrfInitn")
+    if initiation is None:
+        raise ValueError("not a pain.001 credit transfer file")
+
+    findings = []
+
+    def add(where, message, level="error"):
+        findings.append({"level": level, "where": where, "message": message})
+
+    def totals(where, element, transactions, total, required):
+        declared_count = _text(element, "NbOfTxs")
+        declared_sum = _text(element, "CtrlSum")
+        if declared_count:
+            if declared_count != str(len(transactions)):
+                add(where, f"NbOfTxs says {declared_count}, "
+                           f"found {len(transactions)} transaction(s)")
+        elif required:
+            add(where, "NbOfTxs is missing")
+        if declared_sum and _number(declared_sum) != total:
+            add(where, f"CtrlSum says {declared_sum}, transactions add up to {total}")
+
+    def party(where, element, path, label):
+        name = _text(element, f"{path}/Nm")
+        if not name:
+            add(where, f"{label} name is missing")
+        elif len(name) > 70:
+            add(where, f"{label} name is longer than 70 characters")
+        elif not SEPA_CHARS.fullmatch(name):
+            add(where, f"{label} name has characters outside the basic SEPA set", "warning")
+
+    def account(where, element, path, label):
+        iban = _text(element, f"{path}/Id/IBAN")
+        if not iban:
+            add(where, f"{label} IBAN is missing")
+            return ""
+        problem = iban_problem(iban)
+        if problem:
+            add(where, f"{label} IBAN {mask(iban)} {problem}")
+        return iban
+
+    everything, grand_total = [], Decimal(0)
+    seen_ids, seen_payments = {}, {}
+    batches = initiation.findall("PmtInf")
+    if not batches:
+        add("file", "no payment batches (PmtInf)")
+
+    for number, batch in enumerate(batches, 1):
+        where = f"batch {_text(batch, 'PmtInfId') or number}"
+        party(where, batch, "Dbtr", "debtor")
+        account(where, batch, "DbtrAcct", "debtor")
+        transactions = batch.findall("CdtTrfTxInf")
+        batch_total = Decimal(0)
+        for index, tx in enumerate(transactions, 1):
+            end_to_end = _text(tx, "PmtId/EndToEndId")
+            at = f"{where}, transaction {index}"
+            if not end_to_end:
+                add(at, "EndToEndId is missing")
+            elif end_to_end != "NOTPROVIDED":
+                if len(end_to_end) > 35:
+                    add(at, "EndToEndId is longer than 35 characters")
+                if end_to_end in seen_ids:
+                    add(at, f"EndToEndId {end_to_end} already used in {seen_ids[end_to_end]}")
+                seen_ids.setdefault(end_to_end, at)
+
+            party(at, tx, "Cdtr", "creditor")
+            iban = account(at, tx, "CdtrAcct", "creditor")
+            bic = _text(tx, "CdtrAgt/FinInstnId/BIC") or _text(tx, "CdtrAgt/FinInstnId/BICFI")
+            if bic and not BIC.fullmatch(bic):
+                add(at, "creditor BIC is not 8 or 11 valid characters")
+
+            element = tx.find("Amt/InstdAmt")
+            raw = (element.text or "").strip() if element is not None else ""
+            amount = _number(raw)
+            if amount is None or amount <= 0:
+                add(at, f"amount {raw!r} is not a positive number")
+            else:
+                if element.get("Ccy") != "EUR":
+                    add(at, f"currency is {element.get('Ccy')!r}, SEPA transfers use EUR")
+                if amount.as_tuple().exponent < -2:
+                    add(at, f"amount {raw} has more than two decimals")
+                if amount > Decimal("999999999.99"):
+                    add(at, f"amount {raw} is above the SEPA maximum")
+                batch_total += amount
+
+            remittance = _text(tx, "RmtInf/Ustrd")
+            if len(remittance) > 140:
+                add(at, "remittance text is longer than 140 characters")
+
+            if iban and amount:
+                key = (iban, amount, remittance)
+                if key in seen_payments:
+                    add(at, f"same account, amount and text as {seen_payments[key]}; "
+                            "possible double payment", "warning")
+                seen_payments.setdefault(key, at)
+
+        totals(where, batch, transactions, batch_total, required=False)
+        everything += transactions
+        grand_total += batch_total
+
+    header = initiation.find("GrpHdr")
+    if header is None:
+        add("file", "group header (GrpHdr) is missing")
+    else:
+        totals("group header", header, everything, grand_total, required=True)
+
+    summary = {"batches": len(batches), "transactions": len(everything),
+               "total": str(grand_total)}
+    return findings, summary
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="paylint", description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("files", nargs="+", help="pain.001 XML files")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="fail on warnings too")
+    args = parser.parse_args(argv)
+
+    status, reports = 0, []
+    for name in args.files:
+        try:
+            with open(name, "rb") as handle:
+                findings, summary = check(handle.read(MAX_BYTES + 1))
+        except (OSError, ValueError) as error:
+            print(f"paylint: {name}: {error}", file=sys.stderr)
+            status = 2
+            continue
+        failing = [f for f in findings if args.strict or f["level"] == "error"]
+        status = max(status, 1 if failing else 0)
+        reports.append({"file": name, **summary, "findings": findings})
+        if not args.json:
+            for f in findings:
+                print(f"{name}: {f['level']}: {f['where']}: {f['message']}")
+            print(f"{name}: {summary['transactions']} transaction(s), "
+                  f"EUR {summary['total']}, {len(findings)} finding(s)")
+    if args.json:
+        print(json.dumps(reports, indent=2))
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

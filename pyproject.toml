@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paylint"
+version = "0.1.0"
+description = "Check SEPA payment files (pain.001) before the bank does"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+
+[project.scripts]
+paylint = "paylint:main"
+
+[tool.setuptools]
+py-modules = ["paylint"]
