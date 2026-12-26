@@ -1,0 +1,51 @@
+import contextlib
+import io
+import unittest
+from pathlib import Path
+
+import paylint
+
+GOOD = (Path(__file__).parent.parent / "examples" / "payments.xml").read_bytes()
+
+
+def messages(data):
+    return " | ".join(f["message"] for f in paylint.check(data)[0])
+
+
+class Paylint(unittest.TestCase):
+    def test_example_is_clean(self):
+        findings, summary = paylint.check(GOOD)
+        self.assertEqual(findings, [])
+        self.assertEqual(summary, {"batches": 1, "transactions": 2, "total": "350.00"})
+
+    def test_wrong_check_digits_are_reported_without_the_full_iban(self):
+        text = messages(GOOD.replace(b"DE89370400440532013000", b"DE88370400440532013000"))
+        self.assertIn("wrong check digits", text)
+        self.assertNotIn("DE88370400440532013000", text)
+
+    def test_totals_must_match(self):
+        self.assertIn("CtrlSum says 350.00", messages(GOOD.replace(b">100.00<", b">100.10<")))
+        self.assertIn("NbOfTxs says 3", messages(GOOD.replace(b"<NbOfTxs>2", b"<NbOfTxs>3")))
+
+    def test_bad_amounts_and_currency(self):
+        self.assertIn("more than two decimals", messages(GOOD.replace(b">100.00<", b">100.001<")))
+        for bad in (b"-5", b"0", b"NaN", b"1e3", b""):
+            self.assertIn("not a positive number",
+                          messages(GOOD.replace(b">100.00<", b">" + bad + b"<")), bad)
+        self.assertIn("use EUR", messages(GOOD.replace(b'Ccy="EUR">100', b'Ccy="USD">100')))
+
+    def test_repeated_reference(self):
+        self.assertIn("already used", messages(GOOD.replace(b"INV-1002", b"INV-1001")))
+
+    def test_rejects_dtd_and_other_xml(self):
+        for data in (b'<!DOCTYPE x [<!ENTITY a "a">]><x/>', b"<x/>", b"not xml"):
+            with self.assertRaises(ValueError):
+                paylint.check(data)
+
+    def test_missing_file_is_not_a_pass(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(paylint.main(["no-such-file.xml"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
