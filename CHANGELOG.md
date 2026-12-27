@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ChrgBr` other than `SLEV` is reported.
 - `PmtMtd` other than `TRF` is reported.
 - A repeated `PmtInfId` is reported.
 - Identifiers may not start or end with `/` or contain `//`.

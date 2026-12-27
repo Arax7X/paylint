@@ -275,6 +275,9 @@ def check(data: bytes):
         method = _text(batch, "PmtMtd")
         if method and method != "TRF":
             add(where, f"PmtMtd is {_clean(method)!r}, a credit transfer uses TRF")
+        for charges in {_text(e, "ChrgBr") for e in [batch, *batch.findall("CdtTrfTxInf")]}:
+            if charges and charges != "SLEV":
+                add(where, f"ChrgBr is {_clean(charges)!r}, SEPA uses SLEV")
         party(where, batch, "Dbtr", "debtor")
         account(where, batch, "DbtrAcct", "debtor")
         transactions = batch.findall("CdtTrfTxInf")

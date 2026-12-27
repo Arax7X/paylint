@@ -168,6 +168,12 @@ class Method(unittest.TestCase):
         self.assertNotEqual(data, GOOD)
         self.assertIn("PmtMtd is", messages(data))
 
+class Charges(unittest.TestCase):
+    def test_rule(self):
+        data = GOOD.replace(b"<Dbtr>", b"<ChrgBr>DEBT</ChrgBr><Dbtr>")
+        self.assertNotEqual(data, GOOD)
+        self.assertIn("SEPA uses SLEV", messages(data))
+
 
 if __name__ == "__main__":
     unittest.main()
