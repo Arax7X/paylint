@@ -1,5 +1,6 @@
 import contextlib
 import io
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,15 @@ class Paylint(unittest.TestCase):
     def test_missing_file_is_not_a_pass(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(paylint.main(["no-such-file.xml"]), 2)
+
+    def test_folder_and_annotations(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                contextlib.redirect_stdout(io.StringIO()) as out, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(paylint.main([folder]), 2)
+            (Path(folder) / "a.xml").write_bytes(GOOD.replace(b">350.00<", b">9.00<"))
+            self.assertEqual(paylint.main(["--github", folder]), 1)
+        self.assertIn("title=paylint::group header: CtrlSum", out.getvalue())
 
 
 if __name__ == "__main__":

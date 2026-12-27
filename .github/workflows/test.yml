@@ -27,3 +27,22 @@ jobs:
         shell: bash {0}
         run: |
           python paylint.py examples/payments.xml
+
+  action:
+    name: GitHub Action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir planted && sed 's/350.00/999.00/' examples/payments.xml > planted/bad.xml
+      - name: Run the action on a bad file
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          path: planted
+      - name: It must have failed
+        run: test "${{ steps.bad.outcome }}" = failure
+      - name: A clean folder passes
+        uses: ./
+        with:
+          path: examples

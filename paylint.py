@@ -6,8 +6,9 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 MAX_BYTES = 50 * 1024 * 1024
 SEPA_CHARS = re.compile(r"[A-Za-z0-9/\-?:().,'+ ]*")
 BIC = re.compile(r"[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?")
@@ -179,21 +180,50 @@ def check(data: bytes):
     return findings, summary
 
 
+def _escape(text: str, is_property: bool = False) -> str:
+    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return text.replace(":", "%3A").replace(",", "%2C") if is_property else text
+
+
+def _expand(names, pattern: str):
+    """Files as given, and every matching file inside any folder."""
+    found = []
+    for name in names:
+        path = Path(name)
+        if path.is_dir():
+            inside = sorted(str(p) for p in path.rglob(pattern) if p.is_file())
+            if not inside:
+                raise ValueError(f"no {pattern} files in {name}")
+            found += inside
+        else:
+            found.append(name)
+    return found
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="paylint", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("files", nargs="+", help="pain.001 XML files")
-    parser.add_argument("--json", action="store_true")
+    parser.add_argument("files", nargs="+", help="pain.001 XML files, or folders of them")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
     args = parser.parse_args(argv)
 
     status, reports = 0, []
-    for name in args.files:
+    try:
+        files = _expand(args.files, "*.xml")
+    except ValueError as error:
+        print(f"paylint: {error}", file=sys.stderr)
+        return 2
+    for name in files:
         try:
             with open(name, "rb") as handle:
                 findings, summary = check(handle.read(MAX_BYTES + 1))
         except (OSError, ValueError) as error:
             print(f"paylint: {name}: {error}", file=sys.stderr)
+            if args.github:
+                print(f"::error file={_escape(name, True)},title=paylint::{_escape(str(error))}")
             status = 2
             continue
         failing = [f for f in findings if args.strict or f["level"] == "error"]
@@ -201,7 +231,11 @@ def main(argv=None):
         reports.append({"file": name, **summary, "findings": findings})
         if not args.json:
             for f in findings:
-                print(f"{name}: {f['level']}: {f['where']}: {f['message']}")
+                if args.github:
+                    print(f"::{f['level']} file={_escape(name, True)},title=paylint::"
+                          f"{_escape(f['where'] + ': ' + f['message'])}")
+                else:
+                    print(f"{name}: {f['level']}: {f['where']}: {f['message']}")
             print(f"{name}: {summary['transactions']} transaction(s), "
                   f"EUR {summary['total']}, {len(findings)} finding(s)")
     if args.json:

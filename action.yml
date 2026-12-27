@@ -1,0 +1,16 @@
+name: Paylint
+description: Check SEPA payment files and mark problems
+inputs:
+  path:
+    description: XML file or folder to check
+    default: payments
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        # Passed as a variable so that input text is never run as shell code.
+        TARGET: ${{ inputs.path }}
+      run: |
+        # -I keeps Python from importing files out of the repository being checked.
+        python3 -I -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from paylint import main; raise SystemExit(main())' "$GITHUB_ACTION_PATH" --github -- "$TARGET"
