@@ -13,7 +13,7 @@ def messages(data):
     return " | ".join(f["message"] for f in paylint.check(data)[0])
 
 
-REPLY = (Path(__file__).parent.parent / "examples" / "status.xml").read_bytes()
+REPLY = (Path(__file__).parent / "status.xml").read_bytes()
 
 
 class Status(unittest.TestCase):
