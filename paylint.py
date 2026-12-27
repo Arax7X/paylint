@@ -269,6 +269,9 @@ def check(data: bytes):
 
     for number, batch in enumerate(batches, 1):
         where = f"batch {_text(batch, 'PmtInfId') or number}"
+        batch_id = _text(batch, "PmtInfId")
+        if batch_id and batch_id in [_text(other, "PmtInfId") for other in batches[:number - 1]]:
+            add(where, "PmtInfId is used by an earlier batch")
         party(where, batch, "Dbtr", "debtor")
         account(where, batch, "DbtrAcct", "debtor")
         transactions = batch.findall("CdtTrfTxInf")

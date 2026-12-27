@@ -156,6 +156,12 @@ class Slashes(unittest.TestCase):
         self.assertNotEqual(data, GOOD)
         self.assertIn("starts or ends with /", messages(data))
 
+class BatchId(unittest.TestCase):
+    def test_rule(self):
+        start, end = GOOD.index(b"<PmtInf>"), GOOD.index(b"</PmtInf>") + len(b"</PmtInf>")
+        twice = GOOD[:end] + GOOD[start:end] + GOOD[end:]
+        self.assertIn("used by an earlier batch", messages(twice))
+
 
 if __name__ == "__main__":
     unittest.main()
