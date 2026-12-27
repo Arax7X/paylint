@@ -272,6 +272,9 @@ def check(data: bytes):
         batch_id = _text(batch, "PmtInfId")
         if batch_id and batch_id in [_text(other, "PmtInfId") for other in batches[:number - 1]]:
             add(where, "PmtInfId is used by an earlier batch")
+        method = _text(batch, "PmtMtd")
+        if method and method != "TRF":
+            add(where, f"PmtMtd is {_clean(method)!r}, a credit transfer uses TRF")
         party(where, batch, "Dbtr", "debtor")
         account(where, batch, "DbtrAcct", "debtor")
         transactions = batch.findall("CdtTrfTxInf")

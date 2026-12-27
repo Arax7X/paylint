@@ -162,6 +162,12 @@ class BatchId(unittest.TestCase):
         twice = GOOD[:end] + GOOD[start:end] + GOOD[end:]
         self.assertIn("used by an earlier batch", messages(twice))
 
+class Method(unittest.TestCase):
+    def test_rule(self):
+        data = GOOD.replace(b"<Dbtr>", b"<PmtMtd>DD</PmtMtd><Dbtr>")
+        self.assertNotEqual(data, GOOD)
+        self.assertIn("PmtMtd is", messages(data))
+
 
 if __name__ == "__main__":
     unittest.main()
