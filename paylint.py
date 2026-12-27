@@ -122,6 +122,8 @@ def check(data: bytes):
         account(where, batch, "DbtrAcct", "debtor")
         transactions = batch.findall("CdtTrfTxInf")
         batch_total = Decimal(0)
+        if not transactions:
+            add(where, "has no transactions")
         for index, tx in enumerate(transactions, 1):
             end_to_end = _text(tx, "PmtId/EndToEndId")
             at = f"{where}, transaction {index}"

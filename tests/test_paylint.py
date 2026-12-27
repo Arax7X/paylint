@@ -35,6 +35,11 @@ class Paylint(unittest.TestCase):
                           messages(GOOD.replace(b">100.00<", b">" + bad + b"<")), bad)
         self.assertIn("use EUR", messages(GOOD.replace(b'Ccy="EUR">100', b'Ccy="USD">100')))
 
+    def test_batch_without_transactions(self):
+        start, end = GOOD.index(b"<CdtTrfTxInf>"), GOOD.rindex(b"</CdtTrfTxInf>")
+        empty = GOOD[:start] + GOOD[end + len(b"</CdtTrfTxInf>"):]
+        self.assertIn("has no transactions", messages(empty))
+
     def test_repeated_reference(self):
         self.assertIn("already used", messages(GOOD.replace(b"INV-1002", b"INV-1001")))
 
