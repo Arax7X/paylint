@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 MAX_BYTES = 50 * 1024 * 1024
 SEPA_CHARS = re.compile(r"[A-Za-z0-9/\-?:().,'+ ]*")
 BIC = re.compile(r"[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?")

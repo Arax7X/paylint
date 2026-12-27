@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- A payment batch with no transactions is now reported
+
 ## 0.2.0
 
 - New GitHub Action that marks problems on pull requests
