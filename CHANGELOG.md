@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Identifiers may not start or end with `/` or contain `//`.
 - `MsgId` must be present and at most 35 characters.
 
 ## 0.4.0

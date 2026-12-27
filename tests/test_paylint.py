@@ -150,6 +150,12 @@ class MessageId(unittest.TestCase):
         self.assertNotEqual(data, GOOD)
         self.assertIn("MsgId is missing", messages(data))
 
+class Slashes(unittest.TestCase):
+    def test_rule(self):
+        data = GOOD.replace(b"INV-1001", b"/INV-1001")
+        self.assertNotEqual(data, GOOD)
+        self.assertIn("starts or ends with /", messages(data))
+
 
 if __name__ == "__main__":
     unittest.main()

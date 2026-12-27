@@ -322,6 +322,15 @@ def check(data: bytes):
         everything += transactions
         grand_total += batch_total
 
+    identifiers = [("group header", "MsgId", _text(initiation, "GrpHdr/MsgId"))]
+    for batch in batches:
+        identifiers.append(("batch", "PmtInfId", _text(batch, "PmtInfId")))
+        identifiers += [("payment", "EndToEndId", _text(tx, "PmtId/EndToEndId"))
+                        for tx in batch.findall("CdtTrfTxInf")]
+    for place, label, value in identifiers:
+        if value.startswith("/") or value.endswith("/") or "//" in value:
+            add(place, f"{label} {_clean(value)} starts or ends with / or contains //")
+
     header = initiation.find("GrpHdr")
     if header is None:
         add("file", "group header (GrpHdr) is missing")
