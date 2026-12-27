@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `MsgId` must be present and at most 35 characters.
+
 ## 0.4.0
 
 - `--paid` compares a payment file with a bank statement and warns about payments already sent

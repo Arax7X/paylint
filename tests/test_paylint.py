@@ -144,6 +144,12 @@ class Paylint(unittest.TestCase):
             self.assertEqual(paylint.main(["--github", folder]), 1)
         self.assertIn("title=paylint::group header: CtrlSum", out.getvalue())
 
+class MessageId(unittest.TestCase):
+    def test_rule(self):
+        data = GOOD.replace(b"<MsgId>DEMO-1</MsgId>", b"")
+        self.assertNotEqual(data, GOOD)
+        self.assertIn("MsgId is missing", messages(data))
+
 
 if __name__ == "__main__":
     unittest.main()

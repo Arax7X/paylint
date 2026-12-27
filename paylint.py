@@ -326,6 +326,11 @@ def check(data: bytes):
     if header is None:
         add("file", "group header (GrpHdr) is missing")
     else:
+        message_id = _text(header, "MsgId")
+        if not message_id:
+            add("group header", "MsgId is missing")
+        elif len(message_id) > 35:
+            add("group header", "MsgId is longer than 35 characters")
         totals("group header", header, everything, grand_total, required=True)
 
     summary = {"batches": len(batches), "transactions": len(everything),
