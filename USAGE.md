@@ -11,6 +11,11 @@ The bank's reply (pain.002) can be given the same way: `paylint status.xml` list
 rejected or is still pending, with common reason codes in plain words. A rejection gives exit
 code 1. "0 rejection(s) listed" is not proof that money has arrived.
 
+`paylint payments.xml --paid statement.xml` also compares the payments with a camt.053
+statement and warns when the same account, amount and reference or text already went out.
+It only knows about the statements you give it, and a payment that was returned and is
+being sent again is flagged too.
+
 `--strict` fails on warnings too, `--json` prints a report.
 IBANs are shortened in the output. Files with a DTD are refused.
 

@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
+- `--paid` compares a payment file with a bank statement and warns about payments already sent
 - Explains the DU01 and NARR reason codes
 
 ## 0.3.0

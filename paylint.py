@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 MAX_BYTES = 50 * 1024 * 1024
 SEPA_CHARS = re.compile(r"[A-Za-z0-9/\-?:().,'+ ]*")
 BIC = re.compile(r"[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?")
@@ -150,6 +150,69 @@ def read_status(report):
         findings.append({"level": "error", "where": "file",
                          "message": "partly accepted, but no rejected payment is listed; ask the bank"})
     return findings, {"type": "status report", "rejected": counts["rejected"]}
+
+
+def read_paid(data: bytes):
+    """Outgoing payments on a camt.053 statement, and how many could not be read."""
+    root = _load(data)
+    if not root.findall("BkToCstmrStmt/Stmt"):
+        raise ValueError("not a camt.053 statement")
+    paid, unreadable = [], 0
+    for entry in root.findall("BkToCstmrStmt/Stmt/Ntry"):
+        # A reversed credit is also a debit, but it is not a payment.
+        if _text(entry, "CdtDbtInd") != "DBIT" or _text(entry, "RvslInd") in ("true", "1"):
+            continue
+        details = entry.findall("NtryDtls/TxDtls")
+        if not details:
+            unreadable += 1
+        for tx in details:
+            amount = (tx.find("AmtDtls/TxAmt/Amt") if tx.find("Amt") is None else tx.find("Amt"))
+            if amount is None and len(details) == 1:
+                amount = entry.find("Amt")
+            value = _number((amount.text or "").strip()) if amount is not None else None
+            iban = _text(tx, "RltdPties/CdtrAcct/Id/IBAN")
+            reference = _text(tx, "Refs/EndToEndId")
+            reference = "" if reference == "NOTPROVIDED" else reference
+            remittance = " ".join((t.text or "").strip() for t in tx.findall("RmtInf/Ustrd"))
+            if value is None or not iban or not (reference or remittance):
+                unreadable += 1
+                continue
+            paid.append({"iban": iban, "amount": value, "currency": amount.get("Ccy"),
+                         "reference": reference, "text": remittance,
+                         "date": _text(entry, "BookgDt/Dt") or _text(entry, "BookgDt/DtTm")[:10]})
+    return paid, unreadable
+
+
+def already_paid(data: bytes, paid):
+    """Warn about payments in a pain.001 file that the statement shows as sent."""
+    root = _load(data)
+    initiation = root if root.tag == "CstmrCdtTrfInitn" else root.find("CstmrCdtTrfInitn")
+    if initiation is None:
+        return []
+    findings = []
+    for number, batch in enumerate(initiation.findall("PmtInf"), 1):
+        for index, tx in enumerate(batch.findall("CdtTrfTxInf"), 1):
+            element = tx.find("Amt/InstdAmt")
+            if element is None:
+                continue
+            amount = _number((element.text or "").strip())
+            iban = _text(tx, "CdtrAcct/Id/IBAN")
+            reference = _text(tx, "PmtId/EndToEndId")
+            reference = "" if reference == "NOTPROVIDED" else reference
+            remittance = _text(tx, "RmtInf/Ustrd")
+            for old in paid:
+                # Account and amount alone would flag every monthly rent payment.
+                if (old["iban"] == iban and old["amount"] == amount
+                        and old["currency"] == element.get("Ccy")
+                        and ((reference and reference == old["reference"])
+                             or (remittance and remittance == old["text"]))):
+                    findings.append({
+                        "level": "warning",
+                        "where": f"batch {_text(batch, 'PmtInfId') or number}, transaction {index}",
+                        "message": f"looks already paid on {old['date']}: same account, amount "
+                                   "and reference or text"})
+                    break
+    return findings
 
 
 def check(data: bytes):
@@ -298,7 +361,22 @@ def main(argv=None):
     output.add_argument("--json", action="store_true")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
+    parser.add_argument("--paid", action="append", default=[], metavar="STATEMENT",
+                        help="camt.053 statement to compare against; can be repeated")
     args = parser.parse_args(argv)
+
+    paid = []
+    for name in args.paid:
+        try:
+            with open(name, "rb") as handle:
+                found, unreadable = read_paid(handle.read(MAX_BYTES + 1))
+        except (OSError, ValueError) as error:
+            print(f"paylint: {name}: {error}", file=sys.stderr)
+            return 2
+        paid += found
+        # Say what was compared, so silence is not mistaken for "nothing was paid".
+        print(f"paylint: {name}: comparing with {len(found)} outgoing payment(s), "
+              f"{unreadable} could not be compared", file=sys.stderr)
 
     status, reports = 0, []
     try:
@@ -309,7 +387,10 @@ def main(argv=None):
     for name in files:
         try:
             with open(name, "rb") as handle:
-                findings, summary = check(handle.read(MAX_BYTES + 1))
+                data = handle.read(MAX_BYTES + 1)
+            findings, summary = check(data)
+            if paid:
+                findings += already_paid(data, paid)
         except (OSError, ValueError) as error:
             print(f"paylint: {name}: {error}", file=sys.stderr)
             if args.github:

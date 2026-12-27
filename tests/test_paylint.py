@@ -16,6 +16,45 @@ def messages(data):
 REPLY = (Path(__file__).parent / "status.xml").read_bytes()
 
 
+def statement(amount="100.00", reference="INV-1001", direction="DBIT", iban=None, extra=""):
+    iban = iban or paylint._text(paylint._load(GOOD), ".//CdtTrfTxInf/CdtrAcct/Id/IBAN")
+    return (f"<Document><BkToCstmrStmt><Stmt><Ntry><Amt Ccy='EUR'>{amount}</Amt>"
+            f"<CdtDbtInd>{direction}</CdtDbtInd>{extra}<BookgDt><Dt>2026-01-05</Dt></BookgDt>"
+            f"<NtryDtls><TxDtls><Refs><EndToEndId>{reference}</EndToEndId></Refs>"
+            f"<RltdPties><CdtrAcct><Id><IBAN>{iban}</IBAN></Id></CdtrAcct></RltdPties>"
+            f"</TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>").encode()
+
+
+class Paid(unittest.TestCase):
+    def found(self, data):
+        return paylint.already_paid(GOOD, paylint.read_paid(data)[0])
+
+    def test_already_sent_payment_is_flagged(self):
+        self.assertEqual(len(self.found(statement())), 1)
+
+    def test_differences_are_not_flagged(self):
+        for data in (statement(amount="100.01"), statement(reference="INV-9"),
+                     statement(direction="CRDT"), statement(extra="<RvslInd>true</RvslInd>"),
+                     statement(iban="NL00OTHER")):
+            self.assertEqual(self.found(data), [], data)
+
+    def test_entry_without_details_is_counted(self):
+        data = (b"<Document><BkToCstmrStmt><Stmt><Ntry><CdtDbtInd>DBIT</CdtDbtInd></Ntry>"
+                b"</Stmt></BkToCstmrStmt></Document>")
+        self.assertEqual(paylint.read_paid(data), ([], 1))
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            new, old = Path(folder) / "p.xml", Path(folder) / "s.xml"
+            new.write_bytes(GOOD)
+            old.write_bytes(statement())
+            args = [str(new), "--paid", str(old)]
+            self.assertEqual(paylint.main(args), 0)
+            self.assertEqual(paylint.main(args + ["--strict"]), 1)
+            self.assertEqual(paylint.main([str(new), "--paid", str(new)]), 2)
+
+
 class Status(unittest.TestCase):
     def test_rejection_is_explained(self):
         findings, summary = paylint.check(REPLY)
