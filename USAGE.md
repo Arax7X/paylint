@@ -46,3 +46,7 @@ jobs:
 ```sh
 python -m unittest discover -s tests
 ```
+
+## Header and batch rules
+
+Also checked: message ID, slashes in identifiers, repeated batch IDs, payment method, charge option, past execution dates and the characters in payment text.
