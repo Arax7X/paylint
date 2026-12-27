@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Arax7X/paylint@v0.3.0
+      - uses: Arax7X/paylint@v0.4.0
         with:
           path: payments
 ```
