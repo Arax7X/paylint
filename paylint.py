@@ -326,6 +326,8 @@ def check(data: bytes):
             remittance = _text(tx, "RmtInf/Ustrd")
             if len(remittance) > 140:
                 add(at, "remittance text is longer than 140 characters")
+            if not SEPA_CHARS.fullmatch(remittance):
+                add(at, "remittance text has characters outside the basic SEPA set", "warning")
 
             if iban and amount:
                 key = (iban, amount, remittance)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Warns about payment text a bank may reject.
 - Warns when the requested execution date has passed.
 - `ChrgBr` other than `SLEV` is reported.
 - `PmtMtd` other than `TRF` is reported.

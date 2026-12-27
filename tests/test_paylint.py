@@ -180,6 +180,12 @@ class PastDate(unittest.TestCase):
         self.assertNotEqual(data, GOOD)
         self.assertIn("in the past", messages(data))
 
+class Text(unittest.TestCase):
+    def test_rule(self):
+        data = GOOD.replace(b"</CdtrAcct></CdtTrfTxInf>" if b"</CdtrAcct></CdtTrfTxInf>" in GOOD else b"</CdtrAcct>", b"</CdtrAcct><RmtInf><Ustrd>Fee &amp; tax</Ustrd></RmtInf>")
+        self.assertNotEqual(data, GOOD)
+        self.assertIn("remittance text has characters", messages(data))
+
 
 if __name__ == "__main__":
     unittest.main()
