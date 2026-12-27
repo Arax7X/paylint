@@ -33,10 +33,12 @@ REASONS = {
     "AM05": "it is a duplicate",
     "BE04": "the creditor's address is missing or wrong",
     "DT01": "the date is not valid",
+    "DU01": "the message ID was used before",
     "FF01": "the file format is not valid",
     "MD01": "there is no valid mandate",
     "MS02": "the customer gave no reason",
     "MS03": "the bank gave no reason",
+    "NARR": "the bank explains in its own text",
     "RC01": "the bank code (BIC) is wrong",
     "RR04": "it was stopped for a regulatory reason",
 }

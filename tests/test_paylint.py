@@ -41,6 +41,14 @@ class Status(unittest.TestCase):
         self.assertNotIn("\n", message)
         self.assertNotIn("DE89370400440532013000", message)
 
+    def test_whole_file_rejected_with_bank_text(self):
+        data = (b"<Document><CstmrPmtStsRpt><OrgnlGrpInfAndSts><GrpSts>RJCT</GrpSts>"
+                b"<StsRsnInf><Rsn><Cd>DU01</Cd></Rsn><AddtlInf>Duplicate Message ID</AddtlInf>"
+                b"</StsRsnInf></OrgnlGrpInfAndSts></CstmrPmtStsRpt></Document>")
+        self.assertEqual(paylint.check(data)[0], [{
+            "level": "error", "where": "whole file",
+            "message": "rejected: DU01 (the message ID was used before); Duplicate Message ID"}])
+
     def test_exit_code(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
             path = Path(folder) / "reply.xml"

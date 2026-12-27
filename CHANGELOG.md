@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Explains the DU01 and NARR reason codes
+
 ## 0.3.0
 
 - Reads the bank's pain.002 status report and explains rejections
