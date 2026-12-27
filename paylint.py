@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -278,6 +279,12 @@ def check(data: bytes):
         for charges in {_text(e, "ChrgBr") for e in [batch, *batch.findall("CdtTrfTxInf")]}:
             if charges and charges != "SLEV":
                 add(where, f"ChrgBr is {_clean(charges)!r}, SEPA uses SLEV")
+        wanted = _text(batch, "ReqdExctnDt") or _text(batch, "ReqdExctnDt/Dt")
+        try:
+            if wanted and date.fromisoformat(wanted[:10]) < date.today():
+                add(where, f"requested execution date {_clean(wanted)} is in the past", "warning")
+        except ValueError:
+            add(where, f"ReqdExctnDt {_clean(wanted)!r} is not a date")
         party(where, batch, "Dbtr", "debtor")
         account(where, batch, "DbtrAcct", "debtor")
         transactions = batch.findall("CdtTrfTxInf")

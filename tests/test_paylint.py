@@ -174,6 +174,12 @@ class Charges(unittest.TestCase):
         self.assertNotEqual(data, GOOD)
         self.assertIn("SEPA uses SLEV", messages(data))
 
+class PastDate(unittest.TestCase):
+    def test_rule(self):
+        data = GOOD.replace(b"<Dbtr>", b"<ReqdExctnDt>2020-01-02</ReqdExctnDt><Dbtr>")
+        self.assertNotEqual(data, GOOD)
+        self.assertIn("in the past", messages(data))
+
 
 if __name__ == "__main__":
     unittest.main()
