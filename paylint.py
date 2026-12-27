@@ -395,6 +395,8 @@ def main(argv=None):
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
     parser.add_argument("--paid", action="append", default=[], metavar="STATEMENT",
                         help="camt.053 statement to compare against; can be repeated")
+    parser.add_argument("--max-total", type=Decimal, metavar="EUR",
+                        help="report an error when a file's total is above this")
     args = parser.parse_args(argv)
 
     paid = []
@@ -429,6 +431,9 @@ def main(argv=None):
                 print(f"::error file={_escape(name, True)},title=paylint::{_escape(str(error))}")
             status = 2
             continue
+        if args.max_total is not None and "total" in summary and Decimal(str(summary["total"])) > args.max_total:
+            findings.append({"level": "error", "where": "file",
+                             "message": f"total {summary['total']} is above the limit of {args.max_total}"})
         failing = [f for f in findings if args.strict or f["level"] == "error"]
         status = max(status, 1 if failing else 0)
         reports.append({"file": name, **summary, "findings": findings})

@@ -186,6 +186,19 @@ class Text(unittest.TestCase):
         self.assertNotEqual(data, GOOD)
         self.assertIn("remittance text has characters", messages(data))
 
+class MaxTotal(unittest.TestCase):
+    def test_total_above_limit_fails(self):
+        import contextlib, io, tempfile, paylint
+        from pathlib import Path
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            path = Path(folder) / "p.xml"
+            path.write_text("<x/>")
+            with mock.patch.object(paylint, "check", return_value=([], {"transactions": 1, "total": "500.00"})):
+                self.assertEqual(paylint.main([str(path), "--max-total", "1000"]), 0)
+                self.assertEqual(paylint.main([str(path), "--max-total", "100"]), 1)
+            self.assertIn("above the limit", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
