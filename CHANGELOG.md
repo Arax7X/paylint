@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Reads the bank's pain.002 status report and explains rejections
+
 ## 0.2.1
 
 - A payment batch with no transactions is now reported

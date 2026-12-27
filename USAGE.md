@@ -7,6 +7,10 @@ pip install git+https://github.com/Arax7X/paylint
 paylint payments.xml
 ```
 
+The bank's reply (pain.002) can be given the same way: `paylint status.xml` lists what was
+rejected or is still pending, with common reason codes in plain words. A rejection gives exit
+code 1. "0 rejection(s) listed" is not proof that money has arrived.
+
 `--strict` fails on warnings too, `--json` prints a report.
 IBANs are shortened in the output. Files with a DTD are refused.
 

@@ -13,6 +13,41 @@ def messages(data):
     return " | ".join(f["message"] for f in paylint.check(data)[0])
 
 
+REPLY = (Path(__file__).parent.parent / "examples" / "status.xml").read_bytes()
+
+
+class Status(unittest.TestCase):
+    def test_rejection_is_explained(self):
+        findings, summary = paylint.check(REPLY)
+        self.assertEqual(summary["rejected"], 1)
+        self.assertEqual(findings[1]["where"], "batch SUPPLIERS, payment INV-1002")
+        self.assertEqual(findings[1]["message"], "rejected: AC04 (the account is closed)")
+
+    def test_partly_accepted_without_a_listed_rejection_fails(self):
+        findings, _ = paylint.check(REPLY.replace(b"RJCT", b"ACSP"))
+        self.assertEqual([f["level"] for f in findings], ["warning", "error"])
+
+    def test_accepted_report_is_clean(self):
+        data = REPLY.replace(b"PART", b"ACCP").replace(b"RJCT", b"ACSC")
+        self.assertEqual(paylint.check(data)[0], [])
+
+    def test_empty_report_is_not_a_pass(self):
+        findings, _ = paylint.check(b"<Document><CstmrPmtStsRpt/></Document>")
+        self.assertEqual(findings[0]["level"], "error")
+
+    def test_bank_text_is_one_line_without_full_iban(self):
+        data = REPLY.replace(b"</Rsn>", b"</Rsn><AddtlInf>bad\n::error:: DE89370400440532013000</AddtlInf>")
+        message = paylint.check(data)[0][1]["message"]
+        self.assertNotIn("\n", message)
+        self.assertNotIn("DE89370400440532013000", message)
+
+    def test_exit_code(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            path = Path(folder) / "reply.xml"
+            path.write_bytes(REPLY)
+            self.assertEqual(paylint.main([str(path)]), 1)
+
+
 class Paylint(unittest.TestCase):
     def test_example_is_clean(self):
         findings, summary = paylint.check(GOOD)

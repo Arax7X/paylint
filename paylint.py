@@ -1,4 +1,4 @@
-"""Check SEPA credit transfer files (pain.001) before the bank does."""
+"""Check SEPA credit transfers (pain.001) before the bank does, and explain its reply (pain.002)."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 MAX_BYTES = 50 * 1024 * 1024
 SEPA_CHARS = re.compile(r"[A-Za-z0-9/\-?:().,'+ ]*")
 BIC = re.compile(r"[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?")
@@ -19,6 +19,28 @@ IBAN_LENGTHS = {
     "LV": 21, "MC": 27, "MT": 31, "NL": 18, "NO": 15, "PL": 28, "PT": 25, "RO": 24,
     "SE": 24, "SI": 19, "SK": 24, "SM": 27, "VA": 22,
 }
+
+
+# Common ISO 20022 status reason codes, in plain words.
+REASONS = {
+    "AC01": "the account number is wrong",
+    "AC04": "the account is closed",
+    "AC06": "the account is blocked",
+    "AG01": "this kind of transaction is not allowed on the account",
+    "AG02": "the bank operation code is not valid",
+    "AM02": "the amount is not allowed",
+    "AM04": "there is not enough money on the account",
+    "AM05": "it is a duplicate",
+    "BE04": "the creditor's address is missing or wrong",
+    "DT01": "the date is not valid",
+    "FF01": "the file format is not valid",
+    "MD01": "there is no valid mandate",
+    "MS02": "the customer gave no reason",
+    "MS03": "the bank gave no reason",
+    "RC01": "the bank code (BIC) is wrong",
+    "RR04": "it was stopped for a regulatory reason",
+}
+ACCEPTED = {"ACCP", "ACCC", "ACSC", "ACSP", "ACTC", "ACCR"}
 
 
 def iban_problem(iban: str):
@@ -67,12 +89,76 @@ def _number(text: str):
         return None
 
 
+def _clean(text: str) -> str:
+    """One printable line, with any IBAN in it shortened."""
+    text = "".join(c for c in " ".join(text.split()) if c.isprintable())
+    return re.sub(r"\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b", lambda m: mask(m.group()), text)
+
+
+def _reasons(element) -> str:
+    parts = []
+    for info in element.findall("StsRsnInf"):
+        code = _clean(_text(info, "Rsn/Cd") or _text(info, "Rsn/Prtry"))
+        extra = _clean(" ".join((a.text or "") for a in info.findall("AddtlInf")))
+        if code:
+            parts.append(f"{code} ({REASONS[code]})" if code in REASONS else code)
+        if extra:
+            parts.append(extra)
+    return "; ".join(parts)
+
+
+def read_status(report):
+    """Findings for a pain.002 reply. Anything not clearly accepted is listed."""
+    findings, counts = [], {"rejected": 0, "statuses": 0}
+
+    def look(where, element, code_path):
+        status = _clean(_text(element, code_path))
+        reasons = _reasons(element)
+        if not status and not reasons:
+            return
+        counts["statuses"] += 1
+        if status in ACCEPTED:
+            return
+        level, words = "warning", f"status {status or 'not given'}"
+        if status == "RJCT":
+            level, words = "error", "rejected"
+            counts["rejected"] += 1
+        elif status == "PART":
+            words = "partly accepted"
+        elif status == "PDNG":
+            words = "still pending"
+        elif status == "ACWC":
+            words = "accepted with a change"
+        findings.append({"level": level, "where": where,
+                         "message": f"{words}: {reasons}" if reasons else words})
+
+    for group in report.findall("OrgnlGrpInfAndSts"):
+        look("whole file", group, "GrpSts")
+    for number, batch in enumerate(report.findall("OrgnlPmtInfAndSts"), 1):
+        where = f"batch {_clean(_text(batch, 'OrgnlPmtInfId')) or number}"
+        look(where, batch, "PmtInfSts")
+        for index, tx in enumerate(batch.findall("TxInfAndSts"), 1):
+            name = _clean(_text(tx, "OrgnlEndToEndId"))
+            look(f"{where}, payment {name or index}", tx, "TxSts")
+    if not counts["statuses"]:
+        findings.append({"level": "error", "where": "file",
+                         "message": "the report holds no status"})
+    # "Partly accepted" means something was refused, even if it is not listed.
+    if not counts["rejected"] and any(f["message"].startswith("partly") for f in findings):
+        findings.append({"level": "error", "where": "file",
+                         "message": "partly accepted, but no rejected payment is listed; ask the bank"})
+    return findings, {"type": "status report", "rejected": counts["rejected"]}
+
+
 def check(data: bytes):
     """Return (findings, summary). Each finding has a level, a place and a message."""
     root = _load(data)
+    report = root if root.tag == "CstmrPmtStsRpt" else root.find("CstmrPmtStsRpt")
+    if report is not None:
+        return read_status(report)
     initiation = root if root.tag == "CstmrCdtTrfInitn" else root.find("CstmrCdtTrfInitn")
     if initiation is None:
-        raise ValueError("not a pain.001 credit transfer file")
+        raise ValueError("not a pain.001 credit transfer or pain.002 status file")
 
     findings = []
 
@@ -205,7 +291,7 @@ def _expand(names, pattern: str):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="paylint", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("files", nargs="+", help="pain.001 XML files, or folders of them")
+    parser.add_argument("files", nargs="+", help="pain.001 or pain.002 XML files, or folders of them")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
@@ -238,8 +324,11 @@ def main(argv=None):
                           f"{_escape(f['where'] + ': ' + f['message'])}")
                 else:
                     print(f"{name}: {f['level']}: {f['where']}: {f['message']}")
-            print(f"{name}: {summary['transactions']} transaction(s), "
-                  f"EUR {summary['total']}, {len(findings)} finding(s)")
+            if "rejected" in summary:
+                print(f"{name}: status report, {summary['rejected']} rejection(s) listed")
+            else:
+                print(f"{name}: {summary['transactions']} transaction(s), "
+                      f"EUR {summary['total']}, {len(findings)} finding(s)")
     if args.json:
         print(json.dumps(reports, indent=2))
     return status

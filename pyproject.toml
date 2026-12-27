@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paylint"
-version = "0.2.1"
-description = "Check SEPA payment files (pain.001) before the bank does"
+version = "0.3.0"
+description = "Check SEPA payment files before the bank does, and explain its rejections"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
