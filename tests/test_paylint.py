@@ -38,7 +38,8 @@ class Paylint(unittest.TestCase):
         self.assertIn("already used", messages(GOOD.replace(b"INV-1002", b"INV-1001")))
 
     def test_rejects_dtd_and_other_xml(self):
-        for data in (b'<!DOCTYPE x [<!ENTITY a "a">]><x/>', b"<x/>", b"not xml"):
+        for data in (b'<!DOCTYPE x [<!ENTITY a "a">]><x/>', b"<x/>", b"not xml",
+                     b'<?xml version="1.0" encoding="nope"?><x/>'):
             with self.assertRaises(ValueError):
                 paylint.check(data)
 

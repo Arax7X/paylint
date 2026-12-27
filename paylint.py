@@ -45,7 +45,7 @@ def _load(data: bytes):
         raise ValueError("DTD declarations are not allowed")
     try:
         root = ET.fromstring(data)
-    except ET.ParseError as error:
+    except (ET.ParseError, LookupError, ValueError) as error:
         raise ValueError(f"not valid XML: {error}") from None
     for element in root.iter():
         element.tag = element.tag.rsplit("}", 1)[-1]
