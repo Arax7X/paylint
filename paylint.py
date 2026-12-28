@@ -59,6 +59,10 @@ def iban_problem(iban: str):
     return None
 
 
+def _structured_reference(tx) -> str:
+    return "".join(_text(tx, "RmtInf/Strd/CdtrRefInf/Ref").split())
+
+
 def mask(iban: str) -> str:
     return iban[:4] + "…" + iban[-4:] if len(iban) > 8 else "…"
 
@@ -175,11 +179,12 @@ def read_paid(data: bytes):
             reference = _text(tx, "Refs/EndToEndId")
             reference = "" if reference == "NOTPROVIDED" else reference
             remittance = " ".join((t.text or "").strip() for t in tx.findall("RmtInf/Ustrd"))
-            if value is None or not iban or not (reference or remittance):
+            structured = _structured_reference(tx)
+            if value is None or not iban or not (reference or remittance or structured):
                 unreadable += 1
                 continue
             paid.append({"iban": iban, "amount": value, "currency": amount.get("Ccy"),
-                         "reference": reference, "text": remittance,
+                         "reference": reference, "text": remittance, "structured": structured,
                          "date": _text(entry, "BookgDt/Dt") or _text(entry, "BookgDt/DtTm")[:10]})
     return paid, unreadable
 
@@ -201,12 +206,17 @@ def already_paid(data: bytes, paid):
             reference = _text(tx, "PmtId/EndToEndId")
             reference = "" if reference == "NOTPROVIDED" else reference
             remittance = _text(tx, "RmtInf/Ustrd")
+            structured = _structured_reference(tx)
             for old in paid:
                 # Account and amount alone would flag every monthly rent payment.
                 if (old["iban"] == iban and old["amount"] == amount
                         and old["currency"] == element.get("Ccy")
+                        # Two different invoice references mean two different invoices.
+                        and not (structured and old["structured"]
+                                 and structured != old["structured"])
                         and ((reference and reference == old["reference"])
-                             or (remittance and remittance == old["text"]))):
+                             or (remittance and remittance == old["text"])
+                             or (structured and structured == old["structured"]))):
                     findings.append({
                         "level": "warning",
                         "where": f"batch {_text(batch, 'PmtInfId') or number}, transaction {index}",
@@ -330,7 +340,8 @@ def check(data: bytes):
                 add(at, "remittance text has characters outside the basic SEPA set", "warning")
 
             if iban and amount:
-                key = (iban, amount, remittance)
+                # A structured reference is what tells two equal invoices apart.
+                key = (iban, amount, remittance, _structured_reference(tx))
                 if key in seen_payments:
                     add(at, f"same account, amount and text as {seen_payments[key]}; "
                             "possible double payment", "warning")

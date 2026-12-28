@@ -216,5 +216,24 @@ class UpperCaseExtension(unittest.TestCase):
             self.assertEqual(len(paylint._expand([folder], ".xml")), 2)
 
 
+def with_references(first, second):
+    """The example with two equal payments told apart only by their structured reference."""
+    def tx(number, ref):
+        return (f"<CdtTrfTxInf><PmtId><EndToEndId>NOTPROVIDED</EndToEndId></PmtId>"
+                f"<Amt><InstdAmt Ccy='EUR'>50.00</InstdAmt></Amt><Cdtr><Nm>Supplier</Nm></Cdtr>"
+                f"<CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct>"
+                f"<RmtInf><Strd><CdtrRefInf><Ref>{ref}</Ref></CdtrRefInf></Strd></RmtInf>"
+                f"</CdtTrfTxInf>")
+    return (f"<Document><CstmrCdtTrfInitn><PmtInf>{tx(1, first)}{tx(2, second)}"
+            f"</PmtInf></CstmrCdtTrfInitn></Document>").encode()
+
+
+class StructuredReference(unittest.TestCase):
+    def test_different_invoice_references_are_not_a_double_payment(self):
+        self.assertNotIn("double payment", messages(with_references("RF18539007547034",
+                                                                    "RF712348231")))
+        self.assertIn("double payment", messages(with_references("RF712348231", "RF712348231")))
+
+
 if __name__ == "__main__":
     unittest.main()

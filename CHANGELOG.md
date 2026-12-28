@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Equal payments with different structured references are no longer called a double payment, and `--paid` compares those references too.
 - Files ending in `.XML` are no longer skipped when you pass a folder.
 - A bad `--max-total` value is reported instead of crashing.
 - `--max-total` stops a batch above a limit.
