@@ -199,6 +199,14 @@ class MaxTotal(unittest.TestCase):
                 self.assertEqual(paylint.main([str(path), "--max-total", "100"]), 1)
             self.assertIn("above the limit", out.getvalue())
 
+class BadAmount(unittest.TestCase):
+    def test_usage_error_instead_of_crash(self):
+        import contextlib, io, paylint
+        for text in ("abc", "NaN", "Infinity"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                paylint.main(["x.xml", "--max-total", text])
+            self.assertEqual(raised.exception.code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

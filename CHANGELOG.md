@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A bad `--max-total` value is reported instead of crashing.
 - `--max-total` stops a batch above a limit.
 - Warns about payment text a bank may reject.
 - Warns when the requested execution date has passed.

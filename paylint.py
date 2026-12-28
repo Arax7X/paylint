@@ -385,6 +385,16 @@ def _expand(names, pattern: str):
     return found
 
 
+def _money(text):
+    try:
+        value = Decimal(text)
+    except ArithmeticError:
+        raise argparse.ArgumentTypeError(f"not an amount: {text}") from None
+    if not value.is_finite():
+        raise argparse.ArgumentTypeError(f"not an amount: {text}")
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="paylint", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -395,7 +405,7 @@ def main(argv=None):
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
     parser.add_argument("--paid", action="append", default=[], metavar="STATEMENT",
                         help="camt.053 statement to compare against; can be repeated")
-    parser.add_argument("--max-total", type=Decimal, metavar="EUR",
+    parser.add_argument("--max-total", type=_money, metavar="EUR",
                         help="report an error when a file's total is above this")
     args = parser.parse_args(argv)
 
