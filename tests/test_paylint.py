@@ -235,5 +235,14 @@ class StructuredReference(unittest.TestCase):
         self.assertIn("double payment", messages(with_references("RF712348231", "RF712348231")))
 
 
+class CreditorReference(unittest.TestCase):
+    def test_rf_check_digits(self):
+        good = with_references("RF18 5390 0754 7034", "RF712348231")
+        self.assertNotIn("creditor reference", messages(good))
+        self.assertIn("creditor reference RF19539007547034",
+                      messages(with_references("RF19539007547034", "OWN-REF-7")))
+        self.assertNotIn("OWN-REF-7", messages(with_references("OWN-REF-7", "RF712348231")))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -54,3 +54,7 @@ Also checked: message ID, slashes in identifiers, repeated batch IDs, payment me
 ## Batch limit
 
 `--max-total 250000` reports an error when a payment file adds up to more than that, as a last check before upload.
+
+## Creditor references
+
+A structured reference that starts with `RF` (ISO 11649) has its check digits verified.

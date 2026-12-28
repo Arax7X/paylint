@@ -63,6 +63,15 @@ def _structured_reference(tx) -> str:
     return "".join(_text(tx, "RmtInf/Strd/CdtrRefInf/Ref").split())
 
 
+def rf_problem(reference: str) -> bool:
+    """An ISO 11649 "RF" creditor reference carries check digits, like an IBAN."""
+    if not re.match(r"RF\d\d", reference):
+        return False
+    if not re.fullmatch(r"RF\d\d[A-Z0-9]{1,21}", reference):
+        return True
+    return int("".join(str(int(c, 36)) for c in reference[4:] + reference[:4])) % 97 != 1
+
+
 def mask(iban: str) -> str:
     return iban[:4] + "…" + iban[-4:] if len(iban) > 8 else "…"
 
@@ -333,6 +342,10 @@ def check(data: bytes):
                     add(at, f"amount {raw} is above the SEPA maximum")
                 batch_total += amount
 
+            structured = _structured_reference(tx).upper()
+            if rf_problem(structured):
+                shown = "".join(c for c in structured[:35] if c.isprintable())
+                add(at, f"creditor reference {shown} has wrong check digits or format")
             remittance = _text(tx, "RmtInf/Ustrd")
             if len(remittance) > 140:
                 add(at, "remittance text is longer than 140 characters")
