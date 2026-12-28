@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Files ending in `.XML` are no longer skipped when you pass a folder.
 - A bad `--max-total` value is reported instead of crashing.
 - `--max-total` stops a batch above a limit.
 - Warns about payment text a bank may reject.

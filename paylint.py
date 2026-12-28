@@ -370,15 +370,16 @@ def _escape(text: str, is_property: bool = False) -> str:
     return text.replace(":", "%3A").replace(",", "%2C") if is_property else text
 
 
-def _expand(names, pattern: str):
+def _expand(names, suffix: str):
     """Files as given, and every matching file inside any folder."""
     found = []
     for name in names:
         path = Path(name)
         if path.is_dir():
-            inside = sorted(str(p) for p in path.rglob(pattern) if p.is_file())
+            inside = sorted(str(p) for p in path.rglob("*")
+                            if p.suffix.lower() == suffix and p.is_file())
             if not inside:
-                raise ValueError(f"no {pattern} files in {name}")
+                raise ValueError(f"no {suffix} files in {name}")
             found += inside
         else:
             found.append(name)
@@ -424,7 +425,7 @@ def main(argv=None):
 
     status, reports = 0, []
     try:
-        files = _expand(args.files, "*.xml")
+        files = _expand(args.files, ".xml")
     except ValueError as error:
         print(f"paylint: {error}", file=sys.stderr)
         return 2

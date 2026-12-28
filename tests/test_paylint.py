@@ -208,5 +208,13 @@ class BadAmount(unittest.TestCase):
             self.assertEqual(raised.exception.code, 2)
 
 
+class UpperCaseExtension(unittest.TestCase):
+    def test_a_folder_includes_files_ending_in_capital_xml(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "a.xml").write_text("x")
+            Path(folder, "b.XML").write_text("x")
+            self.assertEqual(len(paylint._expand([folder], ".xml")), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
