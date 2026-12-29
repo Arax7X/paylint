@@ -65,3 +65,7 @@ A structured reference that starts with `RF` (ISO 11649) has its check digits ve
 ## Markdown report
 
 `--markdown` prints the findings as a table to paste into a payment approval.
+
+## Spreadsheet export
+
+`--csv > findings.csv` opens in Excel.

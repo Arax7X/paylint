@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import csv
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -467,6 +468,20 @@ def table_rows(reports):
     return [[r["file"], f["level"], f["where"], f["message"]] for r in reports for f in r["findings"]]
 
 
+def safe_cell(value):
+    """Excel runs a cell that starts with = + - or @ as a formula, so text is quoted."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r") and not re.fullmatch(r"-?\d+(\.\d+)?", text):
+        return "'" + text
+    return text
+
+
+def write_csv(header, rows):
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(header)
+    writer.writerows([safe_cell(value) for value in row] for row in rows)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="paylint", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -474,6 +489,7 @@ def main(argv=None):
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--markdown", action="store_true", help="a table for approval notes")
+    output.add_argument("--csv", action="store_true", help="for spreadsheets")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
     parser.add_argument("--paid", action="append", default=[], metavar="STATEMENT",
@@ -522,7 +538,7 @@ def main(argv=None):
         failing = [f for f in findings if args.strict or f["level"] == "error"]
         status = max(status, 1 if failing else 0)
         reports.append({"file": name, **summary, "findings": findings})
-        if not args.json and not args.markdown:
+        if not (args.json or args.markdown or args.csv):
             for f in findings:
                 if args.github:
                     print(f"::{f['level']} file={_escape(name, True)},title=paylint::"
@@ -536,6 +552,8 @@ def main(argv=None):
                       f"EUR {summary['total']}, {len(findings)} finding(s)")
     if args.json:
         print(json.dumps(reports, indent=2))
+    elif args.csv:
+        write_csv(["file", "level", "where", "message"], table_rows(reports))
     elif args.markdown:
         print(markdown_table(["file", "level", "where", "message"], table_rows(reports)))
     return status

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--csv` exports findings for spreadsheets.
 - `--markdown` prints a table of findings.
 - Files checked together are compared: a message ID used by two of them is an error, and the same payment in two of them is a warning.
 - A mistyped `RF` creditor reference is reported before the bank sees it.
