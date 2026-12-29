@@ -16,6 +16,9 @@ statement and warns when the same account, amount and reference or text already 
 It only knows about the statements you give it, and a payment that was returned and is
 being sent again is flagged too.
 
+Files given together, or in one folder, are also compared with each other, so a batch that was
+exported twice is noticed before both copies are uploaded.
+
 `--strict` fails on warnings too, `--json` prints a report.
 IBANs are shortened in the output. Files with a DTD are refused.
 

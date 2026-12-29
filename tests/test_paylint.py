@@ -244,5 +244,32 @@ class CreditorReference(unittest.TestCase):
         self.assertNotIn("OWN-REF-7", messages(with_references("OWN-REF-7", "RF712348231")))
 
 
+class AcrossFiles(unittest.TestCase):
+    def run_on(self, **files):
+        with tempfile.TemporaryDirectory() as folder, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            for name, data in files.items():
+                (Path(folder) / f"{name}.xml").write_bytes(data)
+            status = paylint.main([folder, str(Path(folder) / f"{next(iter(files))}.xml")])
+        return status, out.getvalue()
+
+    def test_a_copied_file_is_noticed(self):
+        status, out = self.run_on(a=GOOD, b=GOOD)
+        self.assertEqual(status, 1)
+        self.assertIn("MsgId DEMO-1 is also used by", out)
+        self.assertEqual(out.count("possible double payment"), 2)
+
+    def test_new_message_id_still_shows_the_same_payments(self):
+        status, out = self.run_on(a=GOOD, b=GOOD.replace(b"DEMO-1", b"DEMO-2"))
+        self.assertEqual(status, 0)
+        self.assertEqual(out.count("possible double payment"), 2)
+
+    def test_one_file_listed_twice_and_other_invoices_are_fine(self):
+        other = GOOD.replace(b"DEMO-1", b"DEMO-2").replace(b"INV-100", b"INV-200")
+        status, out = self.run_on(a=GOOD, b=other)
+        self.assertEqual(status, 0)
+        self.assertNotIn("double", out)
+
+
 if __name__ == "__main__":
     unittest.main()

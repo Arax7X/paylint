@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Files checked together are compared: a message ID used by two of them is an error, and the same payment in two of them is a warning.
 - A mistyped `RF` creditor reference is reported before the bank sees it.
 - Equal payments with different structured references are no longer called a double payment, and `--paid` compares those references too.
 - Files ending in `.XML` are no longer skipped when you pass a folder.

@@ -235,6 +235,42 @@ def already_paid(data: bytes, paid):
     return findings
 
 
+def across_files(data: bytes, name: str, seen: dict):
+    """What this pain.001 file repeats from an earlier one in the same run."""
+    root = _load(data)
+    initiation = root if root.tag == "CstmrCdtTrfInitn" else root.find("CstmrCdtTrfInitn")
+    if initiation is None:
+        return []
+    findings = []
+    message_id = _text(initiation, "GrpHdr/MsgId")
+    if message_id:
+        earlier = seen.setdefault(message_id, name)
+        if earlier != name:
+            findings.append({"level": "error", "where": "group header",
+                             "message": f"MsgId {_clean(message_id)} is also used by {earlier}; "
+                                        "is this the same batch twice?"})
+    for number, batch in enumerate(initiation.findall("PmtInf"), 1):
+        for index, tx in enumerate(batch.findall("CdtTrfTxInf"), 1):
+            reference = _text(tx, "PmtId/EndToEndId")
+            reference = "" if reference == "NOTPROVIDED" else reference
+            remittance = _text(tx, "RmtInf/Ustrd")
+            structured = _structured_reference(tx)
+            amount = _number(_text(tx, "Amt/InstdAmt"))
+            iban = _text(tx, "CdtrAcct/Id/IBAN")
+            # Without any reference or text, equal payments cannot be told apart.
+            if not (iban and amount and (reference or remittance or structured)):
+                continue
+            key = (iban, amount, reference, remittance, structured)
+            earlier = seen.setdefault(key, name)
+            if earlier != name:
+                findings.append({
+                    "level": "warning",
+                    "where": f"batch {_text(batch, 'PmtInfId') or number}, transaction {index}",
+                    "message": f"same account, amount and reference or text as a payment in "
+                               f"{earlier}; possible double payment"})
+    return findings
+
+
 def check(data: bytes):
     """Return (findings, summary). Each finding has a level, a place and a message."""
     root = _load(data)
@@ -447,9 +483,10 @@ def main(argv=None):
         print(f"paylint: {name}: comparing with {len(found)} outgoing payment(s), "
               f"{unreadable} could not be compared", file=sys.stderr)
 
-    status, reports = 0, []
+    status, reports, seen = 0, [], {}
     try:
-        files = _expand(args.files, ".xml")
+        # Listed twice, a file would look like every payment in it goes out twice.
+        files = list({Path(f).resolve(): f for f in _expand(args.files, ".xml")}.values())
     except ValueError as error:
         print(f"paylint: {error}", file=sys.stderr)
         return 2
@@ -458,6 +495,7 @@ def main(argv=None):
             with open(name, "rb") as handle:
                 data = handle.read(MAX_BYTES + 1)
             findings, summary = check(data)
+            findings += across_files(data, name, seen)
             if paid:
                 findings += already_paid(data, paid)
         except (OSError, ValueError) as error:
