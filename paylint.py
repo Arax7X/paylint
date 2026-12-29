@@ -456,12 +456,24 @@ def _money(text):
     return value
 
 
+def markdown_table(header, rows):
+    cell = lambda value: str(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines += ["| " + " | ".join(map(cell, row)) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+def table_rows(reports):
+    return [[r["file"], f["level"], f["where"], f["message"]] for r in reports for f in r["findings"]]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="paylint", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("files", nargs="+", help="pain.001 or pain.002 XML files, or folders of them")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
+    output.add_argument("--markdown", action="store_true", help="a table for approval notes")
     output.add_argument("--github", action="store_true", help="GitHub Actions annotations")
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
     parser.add_argument("--paid", action="append", default=[], metavar="STATEMENT",
@@ -510,7 +522,7 @@ def main(argv=None):
         failing = [f for f in findings if args.strict or f["level"] == "error"]
         status = max(status, 1 if failing else 0)
         reports.append({"file": name, **summary, "findings": findings})
-        if not args.json:
+        if not args.json and not args.markdown:
             for f in findings:
                 if args.github:
                     print(f"::{f['level']} file={_escape(name, True)},title=paylint::"
@@ -524,6 +536,8 @@ def main(argv=None):
                       f"EUR {summary['total']}, {len(findings)} finding(s)")
     if args.json:
         print(json.dumps(reports, indent=2))
+    elif args.markdown:
+        print(markdown_table(["file", "level", "where", "message"], table_rows(reports)))
     return status
 
 

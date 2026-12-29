@@ -61,3 +61,7 @@ Also checked: message ID, slashes in identifiers, repeated batch IDs, payment me
 ## Creditor references
 
 A structured reference that starts with `RF` (ISO 11649) has its check digits verified.
+
+## Markdown report
+
+`--markdown` prints the findings as a table to paste into a payment approval.
