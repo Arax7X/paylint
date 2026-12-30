@@ -271,5 +271,33 @@ class AcrossFiles(unittest.TestCase):
         self.assertNotIn("double", out)
 
 
+class KnownAccounts(unittest.TestCase):
+    def run_with(self, listed):
+        with tempfile.TemporaryDirectory() as folder:
+            payments, accounts = Path(folder) / "p.xml", Path(folder) / "a.csv"
+            payments.write_bytes(GOOD)
+            accounts.write_text(listed, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                status = paylint.main([str(payments), "--known-accounts", str(accounts)])
+        return status, out.getvalue()
+
+    def test_new_and_changed_accounts(self):
+        tx = paylint._load(GOOD).find(".//CdtTrfTxInf")
+        iban, name = paylint._text(tx, "CdtrAcct/Id/IBAN"), paylint._text(tx, "Cdtr/Nm")
+        other = "NL91ABNA0417164300"
+        self.assertNotEqual(iban, other)
+        status, out = self.run_with(f"iban,name\n{iban},{name}\n")
+        self.assertNotIn(paylint.mask(iban), out)
+        status, out = self.run_with(f"{other}\n")
+        self.assertIn("is not on your list of known accounts", out)
+        status, out = self.run_with(f"{other};{name.upper()}\n")
+        self.assertEqual(status, 1)
+        self.assertIn("with another account", out)
+        self.assertNotIn(iban, out)
+        self.assertEqual(self.run_with("NL00WRONG\n" + iban)[0], 2)
+        self.assertEqual(self.run_with("# nothing\n")[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

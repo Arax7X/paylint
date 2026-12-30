@@ -236,6 +236,59 @@ def already_paid(data: bytes, paid):
     return findings
 
 
+def _name(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def read_accounts(path):
+    """Approved creditor accounts, one "IBAN" or "IBAN,name" per line, as (IBANs, names)."""
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        sample = handle.readline()
+        handle.seek(0)
+        delimiter = ";" if sample.count(";") > sample.count(",") else ","
+        rows = list(enumerate(csv.reader(handle, delimiter=delimiter), 1))
+    ibans, names = set(), {}
+    for line, row in rows:
+        first = "".join(row[0].split()).upper() if row else ""
+        # Empty lines, comments and a header line are left out.
+        if not first or first.startswith("#") or (line == 1 and not any(map(str.isdigit, first))):
+            continue
+        # A typo here would make every payment to this supplier look new.
+        if iban_problem(first):
+            raise ValueError(f"line {line}: not a valid IBAN")
+        ibans.add(first)
+        if len(row) > 1 and row[1].strip():
+            names.setdefault(_name(row[1]), []).append(first)
+    if not ibans:
+        raise ValueError("no accounts in the file")
+    return ibans, names
+
+
+def unknown_accounts(data: bytes, accounts):
+    """Payments to accounts that are not on the approved list, a common sign of invoice fraud."""
+    root = _load(data)
+    initiation = root if root.tag == "CstmrCdtTrfInitn" else root.find("CstmrCdtTrfInitn")
+    if initiation is None:
+        return []
+    ibans, names = accounts
+    findings = []
+    for number, batch in enumerate(initiation.findall("PmtInf"), 1):
+        for index, tx in enumerate(batch.findall("CdtTrfTxInf"), 1):
+            iban = _text(tx, "CdtrAcct/Id/IBAN")
+            if not iban or iban in ibans:
+                continue
+            name = _text(tx, "Cdtr/Nm")
+            listed = names.get(_name(name))
+            findings.append({
+                "level": "error" if listed else "warning",
+                "where": f"batch {_text(batch, 'PmtInfId') or number}, transaction {index}",
+                "message": f"{_clean(name)} is on your list with another account "
+                           f"({', '.join(map(mask, listed))}), not {mask(iban)}; confirm the change"
+                           if listed else
+                           f"creditor account {mask(iban)} is not on your list of known accounts"})
+    return findings
+
+
 def across_files(data: bytes, name: str, seen: dict):
     """What this pain.001 file repeats from an earlier one in the same run."""
     root = _load(data)
@@ -496,6 +549,8 @@ def main(argv=None):
                         help="camt.053 statement to compare against; can be repeated")
     parser.add_argument("--max-total", type=_money, metavar="EUR",
                         help="report an error when a file's total is above this")
+    parser.add_argument("--known-accounts", metavar="FILE",
+                        help="approved creditor accounts, one IBAN or IBAN,name per line")
     args = parser.parse_args(argv)
 
     paid = []
@@ -510,6 +565,14 @@ def main(argv=None):
         # Say what was compared, so silence is not mistaken for "nothing was paid".
         print(f"paylint: {name}: comparing with {len(found)} outgoing payment(s), "
               f"{unreadable} could not be compared", file=sys.stderr)
+
+    accounts = None
+    if args.known_accounts:
+        try:
+            accounts = read_accounts(args.known_accounts)
+        except (OSError, ValueError, csv.Error) as error:
+            print(f"paylint: {args.known_accounts}: {error}", file=sys.stderr)
+            return 2
 
     status, reports, seen = 0, [], {}
     try:
@@ -526,6 +589,8 @@ def main(argv=None):
             findings += across_files(data, name, seen)
             if paid:
                 findings += already_paid(data, paid)
+            if accounts:
+                findings += unknown_accounts(data, accounts)
         except (OSError, ValueError) as error:
             print(f"paylint: {name}: {error}", file=sys.stderr)
             if args.github:

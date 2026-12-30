@@ -62,6 +62,13 @@ Also checked: message ID, slashes in identifiers, repeated batch IDs, payment me
 
 A structured reference that starts with `RF` (ISO 11649) has its check digits verified.
 
+## Known accounts
+
+`--known-accounts suppliers.csv` compares every creditor with your approved list, one `IBAN` or
+`IBAN,name` per line. A new account is a warning (add `--strict` to stop on it). A name that is on
+the list with another account is an error: confirm such a change with the supplier by phone, since
+a changed account number is a common invoice fraud.
+
 ## Markdown report
 
 `--markdown` prints the findings as a table to paste into a payment approval.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--known-accounts FILE` warns about a payment to an account that is not on your approved list, and reports an error when a listed supplier is paid on a different account.
 - `--csv` exports findings for spreadsheets.
 - `--markdown` prints a table of findings.
 - Files checked together are compared: a message ID used by two of them is an error, and the same payment in two of them is a warning.
