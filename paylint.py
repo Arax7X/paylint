@@ -357,7 +357,7 @@ def check(data: bytes):
         declared_count = _text(element, "NbOfTxs")
         declared_sum = _text(element, "CtrlSum")
         if declared_count:
-            if declared_count != str(len(transactions)):
+            if (declared_count.lstrip("0") or "0") != str(len(transactions)):
                 add(where, f"NbOfTxs says {declared_count}, "
                            f"found {len(transactions)} transaction(s)")
         elif required:
