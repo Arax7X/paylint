@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Two `Ustrd` texts in one payment are reported, and text together with a structured reference gets a warning.
 - A BIC with digits in its first four characters, which ISO 20022 allows, is no longer reported as wrong.
 - A non-EUR currency is reported even when the amount is also wrong, so both can be fixed at once.
 - A requested execution date on a weekend or TARGET holiday gets a warning.

@@ -454,6 +454,12 @@ def check(data: bytes):
                 shown = "".join(c for c in structured[:35] if c.isprintable())
                 add(at, f"creditor reference {shown} has wrong check digits or format")
             remittance = _text(tx, "RmtInf/Ustrd")
+            lines = len(tx.findall("RmtInf/Ustrd"))
+            if lines > 1:
+                add(at, "more than one Ustrd text, SEPA allows one")
+            if lines and tx.find("RmtInf/Strd") is not None:
+                add(at, "both Ustrd text and a structured reference, SEPA allows one of them",
+                    "warning")
             if len(remittance) > 140:
                 add(at, "remittance text is longer than 140 characters")
             if not SEPA_CHARS.fullmatch(remittance):
