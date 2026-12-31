@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A non-EUR currency is reported even when the amount is also wrong, so both can be fixed at once.
 - A requested execution date on a weekend or TARGET holiday gets a warning.
 - `--known-accounts FILE` warns about a payment to an account that is not on your approved list, and reports an error when a listed supplier is paid on a different account.
 - `--csv` exports findings for spreadsheets.

@@ -437,12 +437,12 @@ def check(data: bytes):
 
             element = tx.find("Amt/InstdAmt")
             raw = (element.text or "").strip() if element is not None else ""
+            if element is not None and element.get("Ccy") != "EUR":
+                add(at, f"currency is {element.get('Ccy')!r}, SEPA transfers use EUR")
             amount = _number(raw)
             if amount is None or amount <= 0:
                 add(at, f"amount {raw!r} is not a positive number")
             else:
-                if element.get("Ccy") != "EUR":
-                    add(at, f"currency is {element.get('Ccy')!r}, SEPA transfers use EUR")
                 if amount.as_tuple().exponent < -2:
                     add(at, f"amount {raw} has more than two decimals")
                 if amount > Decimal("999999999.99"):
