@@ -73,6 +73,19 @@ def rf_problem(reference: str) -> bool:
     return int("".join(str(int(c, 36)) for c in reference[4:] + reference[:4])) % 97 != 1
 
 
+def target_closed(day: date) -> bool:
+    """Whether TARGET, which settles SEPA payments, is closed on this day."""
+    # Easter Sunday in the Gregorian calendar (Meeus/Jones/Butcher).
+    a, (b, c) = day.year % 19, divmod(day.year, 100)
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    month, rest = divmod(h + l - 7 * ((a + 11 * h + 22 * l) // 451) + 114, 31)
+    easter = date(day.year, month, rest + 1)
+    return (day.weekday() >= 5
+            or (day.month, day.day) in {(1, 1), (5, 1), (12, 25), (12, 26)}
+            or (day - easter).days in (-2, 1))
+
+
 def mask(iban: str) -> str:
     return iban[:4] + "…" + iban[-4:] if len(iban) > 8 else "…"
 
@@ -390,8 +403,12 @@ def check(data: bytes):
                 add(where, f"ChrgBr is {_clean(charges)!r}, SEPA uses SLEV")
         wanted = _text(batch, "ReqdExctnDt") or _text(batch, "ReqdExctnDt/Dt")
         try:
-            if wanted and date.fromisoformat(wanted[:10]) < date.today():
+            day = date.fromisoformat(wanted[:10]) if wanted else None
+            if day and day < date.today():
                 add(where, f"requested execution date {_clean(wanted)} is in the past", "warning")
+            elif day and target_closed(day):
+                add(where, f"requested execution date {_clean(wanted)} is a weekend or TARGET holiday, "
+                           "so the bank moves or rejects it", "warning")
         except ValueError:
             add(where, f"ReqdExctnDt {_clean(wanted)!r} is not a date")
         party(where, batch, "Dbtr", "debtor")
