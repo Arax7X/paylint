@@ -13,7 +13,7 @@ from pathlib import Path
 __version__ = "0.4.0"
 MAX_BYTES = 50 * 1024 * 1024
 SEPA_CHARS = re.compile(r"[A-Za-z0-9/\-?:().,'+ ]*")
-BIC = re.compile(r"[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?")
+BIC = re.compile(r"[A-Z0-9]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?")
 IBAN_LENGTHS = {
     "AD": 24, "AT": 20, "BE": 16, "BG": 22, "CH": 21, "CY": 28, "CZ": 24, "DE": 22,
     "DK": 18, "EE": 20, "ES": 24, "FI": 18, "FR": 27, "GB": 22, "GI": 23, "GR": 27,
