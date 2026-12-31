@@ -44,7 +44,7 @@ REASONS = {
     "RC01": "the bank code (BIC) is wrong",
     "RR04": "it was stopped for a regulatory reason",
 }
-ACCEPTED = {"ACCP", "ACCC", "ACSC", "ACSP", "ACTC", "ACCR"}
+ACCEPTED = {"ACCP", "ACCC", "ACFC", "ACSC", "ACSP", "ACTC", "ACCR"}
 
 
 def iban_problem(iban: str):
