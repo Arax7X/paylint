@@ -176,7 +176,7 @@ class Charges(unittest.TestCase):
 
 class PastDate(unittest.TestCase):
     def test_rule(self):
-        data = GOOD.replace(b"<Dbtr>", b"<ReqdExctnDt>2020-01-02</ReqdExctnDt><Dbtr>")
+        data = GOOD.replace(b"2030-01-07", b"2020-01-02")
         self.assertNotEqual(data, GOOD)
         self.assertIn("in the past", messages(data))
 

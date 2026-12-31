@@ -4,6 +4,7 @@
     <GrpHdr><MsgId>DEMO-1</MsgId><NbOfTxs>2</NbOfTxs><CtrlSum>350.00</CtrlSum></GrpHdr>
     <PmtInf>
       <PmtInfId>SUPPLIERS</PmtInfId>
+      <ReqdExctnDt>2030-01-07</ReqdExctnDt>
       <Dbtr><Nm>Example Trading Ltd</Nm></Dbtr>
       <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
       <CdtTrfTxInf>

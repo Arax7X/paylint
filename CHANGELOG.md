@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A batch without ReqdExctnDt is reported.
 - A creditor IBAN outside the SEPA area gives a warning.
 - A wrong debtor BIC is reported.
 - IBAN lengths are checked for the newest SEPA countries.

@@ -403,6 +403,8 @@ def check(data: bytes):
             if charges and charges != "SLEV":
                 add(where, f"ChrgBr is {_clean(charges)!r}, SEPA uses SLEV")
         wanted = _text(batch, "ReqdExctnDt") or _text(batch, "ReqdExctnDt/Dt")
+        if not wanted:
+            add(where, "ReqdExctnDt is missing")
         try:
             day = date.fromisoformat(wanted[:10]) if wanted else None
             if day and day < date.today():
