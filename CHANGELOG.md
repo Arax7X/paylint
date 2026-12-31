@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- IBAN lengths are checked for the newest SEPA countries.
 - A pain.002 status `ACFC` (accepted, funds checked) is no longer listed as a warning.
 - An `NbOfTxs` written with leading zeros, such as `002`, is no longer called wrong.
 - Two `Ustrd` texts in one payment are reported, and text together with a structured reference gets a warning.
