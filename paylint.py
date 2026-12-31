@@ -414,6 +414,9 @@ def check(data: bytes):
             add(where, f"ReqdExctnDt {_clean(wanted)!r} is not a date")
         party(where, batch, "Dbtr", "debtor")
         account(where, batch, "DbtrAcct", "debtor")
+        own = _text(batch, "DbtrAgt/FinInstnId/BIC") or _text(batch, "DbtrAgt/FinInstnId/BICFI")
+        if own and not BIC.fullmatch(own):
+            add(where, "debtor BIC is not 8 or 11 valid characters")
         transactions = batch.findall("CdtTrfTxInf")
         batch_total = Decimal(0)
         if not transactions:

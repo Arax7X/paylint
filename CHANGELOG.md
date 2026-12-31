@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A wrong debtor BIC is reported.
 - IBAN lengths are checked for the newest SEPA countries.
 - A pain.002 status `ACFC` (accepted, funds checked) is no longer listed as a warning.
 - An `NbOfTxs` written with leading zeros, such as `002`, is no longer called wrong.
