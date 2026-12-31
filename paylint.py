@@ -435,6 +435,8 @@ def check(data: bytes):
 
             party(at, tx, "Cdtr", "creditor")
             iban = account(at, tx, "CdtrAcct", "creditor")
+            if iban and not iban_problem(iban) and iban[:2] not in IBAN_LENGTHS:
+                add(at, f"creditor account is in {iban[:2]}, outside the SEPA area", "warning")
             bic = _text(tx, "CdtrAgt/FinInstnId/BIC") or _text(tx, "CdtrAgt/FinInstnId/BICFI")
             if bic and not BIC.fullmatch(bic):
                 add(at, "creditor BIC is not 8 or 11 valid characters")
