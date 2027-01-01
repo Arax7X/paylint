@@ -257,16 +257,21 @@ def _name(text: str) -> str:
 def read_accounts(path):
     """Approved creditor accounts, one "IBAN" or "IBAN,name" per line, as (IBANs, names)."""
     with open(path, encoding="utf-8-sig", newline="") as handle:
-        sample = handle.readline()
+        # The separator shows in the first line that holds data, not in a comment.
+        sample = next((l for l in handle if l.strip() and not l.lstrip().startswith("#")), "")
         handle.seek(0)
         delimiter = ";" if sample.count(";") > sample.count(",") else ","
         rows = list(enumerate(csv.reader(handle, delimiter=delimiter), 1))
-    ibans, names = set(), {}
+    ibans, names, header = set(), {}, True
     for line, row in rows:
         first = "".join(row[0].split()).upper() if row else ""
-        # Empty lines, comments and a header line are left out.
-        if not first or first.startswith("#") or (line == 1 and not any(map(str.isdigit, first))):
+        # Empty lines, comments and a header line, also one below a comment, are left out.
+        if not first or first.startswith("#"):
             continue
+        if header:
+            header = False
+            if not any(map(str.isdigit, first)):
+                continue
         # A typo here would make every payment to this supplier look new.
         if iban_problem(first):
             raise ValueError(f"line {line}: not a valid IBAN")
