@@ -396,6 +396,8 @@ def check(data: bytes):
         batch_id = _text(batch, "PmtInfId")
         if batch_id and batch_id in [_text(other, "PmtInfId") for other in batches[:number - 1]]:
             add(where, "PmtInfId is used by an earlier batch")
+        if len(batch_id) > 35:
+            add(where, "PmtInfId is longer than 35 characters")
         method = _text(batch, "PmtMtd")
         if method and method != "TRF":
             add(where, f"PmtMtd is {_clean(method)!r}, a credit transfer uses TRF")

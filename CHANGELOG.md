@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A PmtInfId longer than 35 characters is reported.
 - An execution date given with a time (`DtTm`) is no longer reported as missing.
 - Several files end with one combined count and total.
 - A batch without ReqdExctnDt is reported.
