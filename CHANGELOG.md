@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Redirected output on Windows no longer crashes on names with letters outside its codepage.
 - Cutting the output short, as with `| head`, no longer ends in an error.
 - A known-accounts file with a comment above its header line is read.
 - A PmtInfId longer than 35 characters is reported.
