@@ -235,6 +235,13 @@ def already_paid(data: bytes, paid):
     if initiation is None:
         return []
     findings = []
+    # Looking at every old payment for every new one is too slow for a long statement.
+    same_amount = {}
+    for old in paid:
+        for kind in ("reference", "text", "structured"):
+            if old[kind]:
+                key = (old["iban"], old["amount"], old["currency"], kind, old[kind])
+                same_amount.setdefault(key, []).append(old)
     for number, batch in enumerate(initiation.findall("PmtInf"), 1):
         for index, tx in enumerate(batch.findall("CdtTrfTxInf"), 1):
             element = tx.find("Amt/InstdAmt")
@@ -246,16 +253,13 @@ def already_paid(data: bytes, paid):
             reference = "" if reference == "NOTPROVIDED" else reference
             remittance = _text(tx, "RmtInf/Ustrd")
             structured = _structured_reference(tx)
-            for old in paid:
-                # Account and amount alone would flag every monthly rent payment.
-                if (old["iban"] == iban and old["amount"] == amount
-                        and old["currency"] == element.get("Ccy")
-                        # Two different invoice references mean two different invoices.
-                        and not (structured and old["structured"]
-                                 and structured != old["structured"])
-                        and ((reference and reference == old["reference"])
-                             or (remittance and remittance == old["text"])
-                             or (structured and structured == old["structured"]))):
+            # Account and amount alone would flag every monthly rent payment.
+            alike = (old for kind, value in (("reference", reference), ("text", remittance),
+                                             ("structured", structured))
+                     for old in same_amount.get((iban, amount, element.get("Ccy"), kind, value), []))
+            for old in alike:
+                # Two different invoice references mean two different invoices.
+                if not (structured and old["structured"] and structured != old["structured"]):
                     findings.append({
                         "level": "warning",
                         "where": f"batch {_text(batch, 'PmtInfId') or number}, transaction {index}",

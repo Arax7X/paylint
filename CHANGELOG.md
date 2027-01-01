@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--paid` with a long statement is much faster.
 - A message, batch or payment ID with characters outside the basic SEPA set, such as `_` or `#`, gives a warning.
 - An IBAN written in groups in the bank's reply is shortened too.
 - Redirected output on Windows no longer crashes on names with letters outside its codepage.
