@@ -646,6 +646,10 @@ def main(argv=None):
             else:
                 print(f"{name}: {summary['transactions']} transaction(s), "
                       f"EUR {summary['total']}, {len(findings)} finding(s)")
+    payments = [r for r in reports if "total" in r]
+    if len(payments) > 1 and not (args.json or args.markdown or args.csv or args.github):
+        total = sum(Decimal(str(r["total"])) for r in payments)
+        print(f"all files: {sum(r['transactions'] for r in payments)} transaction(s), EUR {total:.2f}")
     if args.json:
         print(json.dumps(reports, indent=2))
     elif args.csv:

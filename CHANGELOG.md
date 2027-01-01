@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Several files end with one combined count and total.
 - A batch without ReqdExctnDt is reported.
 - A creditor IBAN outside the SEPA area gives a warning.
 - A wrong debtor BIC is reported.
