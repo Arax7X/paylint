@@ -518,6 +518,11 @@ def check(data: bytes):
         if value.startswith("/") or value.endswith("/") or "//" in value:
             add(place, f"{label} {_clean(value)} starts or ends with / or contains //")
 
+    for place, label, value in identifiers:
+        if not SEPA_CHARS.fullmatch(value):
+            add(place, f"{label} {_clean(value)} has characters outside the basic SEPA set",
+                "warning")
+
     header = initiation.find("GrpHdr")
     if header is None:
         add("file", "group header (GrpHdr) is missing")
