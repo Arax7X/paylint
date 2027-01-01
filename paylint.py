@@ -124,7 +124,21 @@ def _number(text: str):
 def _clean(text: str) -> str:
     """One printable line, with any IBAN in it shortened."""
     text = "".join(c for c in " ".join(text.split()) if c.isprintable())
-    return re.sub(r"\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b", lambda m: mask(m.group()), text)
+
+    def shorten(match):
+        # Banks also write an IBAN in groups. A capitalised word after it looks like one
+        # more group, so groups are dropped from the end until the check digits fit.
+        value, rest = match.group(), ""
+        while True:
+            compact = re.sub(r"[ -]", "", value)
+            if 15 <= len(compact) <= 34 and not iban_problem(compact):
+                return mask(compact) + rest
+            cut = max(value.rfind(" "), value.rfind("-"))
+            if cut < 0:
+                return mask(value) + rest if re.fullmatch(r"[A-Z0-9]{14,34}", value) else match.group()
+            value, rest = value[:cut], value[cut:] + rest
+
+    return re.sub(r"\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{1,30})+\b", shorten, text)
 
 
 def _reasons(element) -> str:
