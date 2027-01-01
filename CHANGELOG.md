@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An execution date given with a time (`DtTm`) is no longer reported as missing.
 - Several files end with one combined count and total.
 - A batch without ReqdExctnDt is reported.
 - A creditor IBAN outside the SEPA area gives a warning.

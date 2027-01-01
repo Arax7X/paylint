@@ -402,7 +402,9 @@ def check(data: bytes):
         for charges in {_text(e, "ChrgBr") for e in [batch, *batch.findall("CdtTrfTxInf")]}:
             if charges and charges != "SLEV":
                 add(where, f"ChrgBr is {_clean(charges)!r}, SEPA uses SLEV")
-        wanted = _text(batch, "ReqdExctnDt") or _text(batch, "ReqdExctnDt/Dt")
+        # Newer versions give the date as Dt or as a date and time, DtTm.
+        wanted = (_text(batch, "ReqdExctnDt") or _text(batch, "ReqdExctnDt/Dt")
+                  or _text(batch, "ReqdExctnDt/DtTm"))
         if not wanted:
             add(where, "ReqdExctnDt is missing")
         try:
