@@ -327,6 +327,24 @@ def unknown_accounts(data: bytes, accounts):
     return findings
 
 
+def large_payments(data: bytes, limit):
+    """Single payments above an amount that someone should look at."""
+    root = _load(data)
+    initiation = root if root.tag == "CstmrCdtTrfInitn" else root.find("CstmrCdtTrfInitn")
+    if initiation is None:
+        return []
+    findings = []
+    for number, batch in enumerate(initiation.findall("PmtInf"), 1):
+        for index, tx in enumerate(batch.findall("CdtTrfTxInf"), 1):
+            amount = _number(_text(tx, "Amt/InstdAmt"))
+            if amount is not None and amount > limit:
+                findings.append({
+                    "level": "error",
+                    "where": f"batch {_text(batch, 'PmtInfId') or number}, transaction {index}",
+                    "message": f"amount {amount} to {_clean(_text(tx, 'Cdtr/Nm'))} is above the limit of {limit}"})
+    return findings
+
+
 def across_files(data: bytes, name: str, seen: dict):
     """What this pain.001 file repeats from an earlier one in the same run."""
     root = _load(data)
@@ -613,6 +631,8 @@ def main(argv=None):
                         help="camt.053 statement to compare against; can be repeated")
     parser.add_argument("--max-total", type=_money, metavar="EUR",
                         help="report an error when a file's total is above this")
+    parser.add_argument("--max-amount", type=_money, metavar="EUR",
+                        help="report an error for a single payment above this")
     parser.add_argument("--known-accounts", metavar="FILE",
                         help="approved creditor accounts, one IBAN or IBAN,name per line")
     args = parser.parse_args(argv)
@@ -653,6 +673,8 @@ def main(argv=None):
             findings += across_files(data, name, seen)
             if paid:
                 findings += already_paid(data, paid)
+            if args.max_amount is not None:
+                findings += large_payments(data, args.max_amount)
             if accounts:
                 findings += unknown_accounts(data, accounts)
         except (OSError, ValueError) as error:
